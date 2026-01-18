@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuis IPAS: Penjelajah Tata Surya</title>
+    <style>
+        :root {
+            --space-bg: #05070a;
+            --neon-blue: #00d2ff;
+            --neon-purple: #9d50bb;
+            --correct: #2ecc71;
+            --wrong: #ff4757;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; min-height: 100vh;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--space-bg);
+            color: white;
+            display: flex; justify-content: center; align-items: center;
+            overflow-x: hidden;
+        }
+
+        /* --- ANIMASI BACKGROUND --- */
+        .universe {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; overflow: hidden;
+            background: radial-gradient(circle at center, #1b2735 0%, #05070a 100%);
+        }
+
+        .star {
+            position: absolute; background: white; border-radius: 50%;
+            opacity: 0.5; animation: twinkle var(--d) infinite;
+        }
+        @keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+        .planet-orbit {
+            position: absolute; border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            animation: rotate var(--t) linear infinite;
+        }
+        .planet-glow {
+            position: absolute; top: -10px; left: 50%; width: 20px; height: 20px;
+            border-radius: 50%; background: var(--neon-blue);
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+        @keyframes rotate { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+        /* --- CONTAINER UTAMA --- */
+        #quiz-app {
+            width: 90%; max-width: 650px;
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 24px; padding: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            position: relative; z-index: 10;
+        }
+
+        h1 { text-align: center; color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); margin-top: 0; }
+        
+        input[type="text"] {
+            width: 100%; padding: 15px; margin: 20px 0; border-radius: 12px;
+            border: 2px solid var(--neon-purple); background: rgba(0,0,0,0.3);
+            color: white; font-size: 1.1rem; text-align: center; box-sizing: border-box;
+        }
+
+        .btn {
+            width: 100%; padding: 15px; border: none; border-radius: 12px;
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-purple));
+            color: white; font-weight: bold; cursor: pointer; font-size: 1rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,210,255,0.4); }
+
+        /* --- KONTEN KUIS --- */
+        .progress-container { height: 8px; background: #333; border-radius: 4px; margin: 20px 0; }
+        #progress-bar { height: 100%; width: 0%; background: var(--neon-blue); border-radius: 4px; transition: 0.5s; }
+
+        .options-grid { display: grid; gap: 12px; margin-top: 20px; }
+        .option-card {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            padding: 15px; border-radius: 12px; cursor: pointer; transition: 0.3s;
+        }
+        .option-card.selected { background: rgba(0, 210, 255, 0.2); border-color: var(--neon-blue); }
+        .option-card:hover { background: rgba(255,255,255,0.1); }
+
+        #feedback { text-align: center; margin: 15px 0; font-weight: bold; height: 24px; }
+        .hidden { display: none; }
+
+        .result-score { font-size: 4rem; text-align: center; margin: 10px 0; font-weight: 900; }
+    </style>
+</head>
+<body>
+
+<div class="universe" id="universe"></div>
+
+<div id="quiz-app">
+    <div id="login-screen">
+        <h1>🚀 PENJELAJAH TATA SURYA</h1>
+        <p style="text-align: center;">Astronot VIE-xcellent! Masukkan namamu untuk memulai misi bersama.</p>
+        <input type="text" id="username" placeholder="Nama Astronot..." autocomplete="off">
+        <button class="btn" onclick="startMission()">MULAI MISI SEKARANG</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+            <span id="display-name">Astronot: -</span>
+            <span id="question-count">Soal 1/40</span>
+        </div>
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        
+        <h3 id="question-text">Memuat pertanyaan...</h3>
+        <p id="instruction" style="font-size: 0.8rem; color: #aaa; margin-top: -10px;"></p>
+        
+        <div id="options-area" class="options-grid"></div>
+        <div id="feedback"></div>
+        <button class="btn" id="submit-btn" onclick="validateAnswer()">KIRIM JAWABAN</button>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h1 id="result-title">HASIL MISI</h1>
+        <p style="text-align: center;">Skor Akhir <span id="final-username"></span>:</p>
+        <div class="result-score" id="score-display">0</div>
+        <p id="motivational-msg" style="text-align: center; line-height: 1.6;"></p>
+        <button class="btn" id="action-btn" onclick="handleRestart()">REMEDIAL / ULANGI MISI</button>
+    </div>
+</div>
+
+<script>
+    // --- DATABASE SOAL ---
+    const questions = [
+        // 15 PG TUNGGAL (Type: PG)
+        { q: "Apa dampak utama dari rotasi Bumi?", type: "PG", options: ["Pergantian musim", "Siang dan malam", "Gerhana matahari", "Bentuk Bumi pepat"], correct: 1 },
+        { q: "Waktu yang diperlukan Bumi untuk satu kali revolusi adalah...", type: "PG", options: ["24 Jam", "30 Hari", "365 1/4 Hari", "12 Jam"], correct: 2 },
+        { q: "Planet manakah yang dijuluki 'Bintang Fajar'?", type: "PG", options: ["Mars", "Venus", "Jupiter", "Merkurius"], correct: 1 },
+        { q: "Pusat dari sistem Tata Surya kita adalah...", type: "PG", options: ["Bumi", "Jupiter", "Matahari", "Galaksi"], correct: 2 },
+        { q: "Arah rotasi Bumi adalah dari...", type: "PG", options: ["Utara ke Selatan", "Timur ke Barat", "Barat ke Timur", "Bebas"], correct: 2 },
+        { q: "Planet yang memiliki cincin paling megah adalah...", type: "PG", options: ["Uranus", "Neptunus", "Saturnus", "Jupiter"], correct: 2 },
+        { q: "Gerak semu harian Matahari disebabkan oleh...", type: "PG", options: ["Rotasi Bumi", "Revolusi Bumi", "Rotasi Matahari", "Gerak Bulan"], correct: 0 },
+        { q: "Planet terkecil dalam tata surya adalah...", type: "PG", options: ["Mars", "Merkurius", "Pluto", "Venus"], correct: 1 },
+        { q: "Garis khayal yang membagi Bumi menjadi belahan Utara dan Selatan adalah...", type: "PG", options: ["Bujur", "Khatulistiwa", "Lintang", "Diagonal"], correct: 1 },
+        { q: "Musim dingin di belahan Bumi utara terjadi karena dampak...", type: "PG", options: ["Rotasi", "Revolusi", "Gravitasi", "Erupsi"], correct: 1 },
+        { q: "Planet yang paling jauh dari Matahari adalah...", type: "PG", options: ["Uranus", "Pluto", "Saturnus", "Neptunus"], correct: 3 },
+        { q: "Planet Mars memiliki dua satelit alami yaitu...", type: "PG", options: ["Ganymede & Io", "Phobos & Deimos", "Titan & Rhea", "Bulan & Triton"], correct: 1 },
+        { q: "Berapa lama waktu rotasi Bumi?", type: "PG", options: ["23 jam 56 menit", "12 jam", "365 hari", "48 jam"], correct: 0 },
+        { q: "WIB, WITA, dan WIT adalah pembagian waktu di Indonesia akibat...", type: "PG", options: ["Revolusi", "Ecliptica", "Rotasi", "Orbit"], correct: 2 },
+        { q: "Planet yang dikenal sebagai Planet Merah adalah...", type: "PG", options: ["Venus", "Mars", "Jupiter", "Merkurius"], correct: 1 },
+
+        // 15 PG KOMPLEKS (Type: PGK)
+        { q: "Pilih planet-planet yang termasuk kelompok Raksasa Gas:", type: "PGK", options: ["Jupiter", "Mars", "Saturnus", "Venus"], correct: [0, 2] },
+        { q: "Manakah dampak dari Revolusi Bumi? (Pilih 2)", type: "PGK", options: ["Perbedaan waktu", "Perubahan musim", "Siang malam", "Perubahan rasi bintang"], correct: [1, 3] },
+        { q: "Pilih karakteristik dari planet Venus:", type: "PGK", options: ["Planet terpanas", "Punya cincin", "Rotasi searah jarum jam", "Planet terkecil"], correct: [0, 2] },
+        { q: "Planet yang TIDAK memiliki satelit alami adalah:", type: "PGK", options: ["Merkurius", "Venus", "Mars", "Bumi"], correct: [0, 1] },
+        { q: "Benda langit apa saja yang mengelilingi Matahari?", type: "PGK", options: ["Asteroid", "Komet", "Bintang Utara", "Planet"], correct: [0, 1, 3] },
+        { q: "Manakah yang benar tentang Jupiter? (Pilih 2)", type: "PGK", options: ["Terbuat dari gas", "Planet ke-4", "Punya bintik merah raksasa", "Lebih kecil dari Bumi"], correct: [0, 2] },
+        { q: "Akibat rotasi bumi bagi manusia adalah:", type: "PGK", options: ["Adanya siang malam", "Pergantian tahun", "Perbedaan zona waktu", "Adanya musim salju"], correct: [0, 2] },
+        { q: "Pilih planet terestrial (planet kebumian):", type: "PGK", options: ["Merkurius", "Venus", "Bumi", "Saturnus"], correct: [0, 1, 2] },
+        { q: "Apa saja tanda terjadinya revolusi bumi? (Pilih 2)", type: "PGK", options: ["Gerak semu tahunan matahari", "Matahari terbit di timur", "Perubahan rasi bintang", "Pasang surut air laut"], correct: [0, 2] },
+        { q: "Planet yang memiliki warna kebiruan adalah:", type: "PGK", options: ["Uranus", "Neptunus", "Mars", "Venus"], correct: [0, 1] },
+        { q: "Ciri-ciri Matahari yang benar:", type: "PGK", options: ["Pusat Tata Surya", "Sebuah Planet", "Sebuah Bintang", "Memancarkan cahaya sendiri"], correct: [0, 2, 3] },
+        { q: "Satelit yang dimiliki oleh Planet Saturnus antara lain:", type: "PGK", options: ["Titan", "Rhea", "Phobos", "Europa"], correct: [0, 1] },
+        { q: "Dampak negatif radiasi matahari yang berlebihan:", type: "PGK", options: ["Kulit terbakar", "Fotosintesis", "Suhu bumi naik", "Membeku"], correct: [0, 2] },
+        { q: "Pernyataan benar tentang revolusi:", type: "PGK", options: ["Orbit berbentuk elips", "Lamanya 1 tahun", "Menyebabkan siang malam", "Lamanya 24 jam"], correct: [0, 1] },
+        { q: "Bagian dari struktur Matahari:", type: "PGK", options: ["Inti", "Fotosfer", "Kerak", "Korona"], correct: [0, 1, 3] },
+
+        // 10 BENAR SALAH (Type: BS)
+        { q: "Matahari bergerak mengelilingi Bumi setiap hari.", type: "BS", options: ["Benar", "Salah"], correct: 1 },
+        { q: "Jupiter adalah planet terbesar di tata surya.", type: "BS", options: ["Benar", "Salah"], correct: 0 },
+        { q: "Bumi membutuhkan 365 hari untuk satu kali rotasi.", type: "BS", options: ["Benar", "Salah"], correct: 1 },
+        { q: "Sabuk asteroid terletak di antara Mars dan Jupiter.", type: "BS", options: ["Benar", "Salah"], correct: 0 },
+        { q: "Satu-satunya planet yang dihuni makhluk hidup adalah Bumi.", type: "BS", options: ["Benar", "Salah"], correct: 0 },
+        { q: "Gerhana bulan terjadi saat posisi Bumi di antara Matahari dan Bulan.", type: "BS", options: ["Benar", "Salah"], correct: 0 },
+        { q: "Merkurius adalah planet yang paling panas karena paling dekat Matahari.", type: "BS", options: ["Benar", "Salah"], correct: 1 }, // Salah, yg terpanas Venus
+        { q: "Urutan planet ke-7 dari Matahari adalah Uranus.", type: "BS", options: ["Benar", "Salah"], correct: 0 },
+        { q: "Bintang memiliki cahaya sendiri, sedangkan planet tidak.", type: "BS", options: ["Benar", "Salah"], correct: 0 },
+        { q: "Rotasi bumi menyebabkan bentuk bumi pepat di bagian kutub.", type: "BS", options: ["Benar", "Salah"], correct: 0 }
+    ];
+
+    let currentQ = 0;
+    let score = 0;
+    let userSelections = [];
+    let astronautName = "";
+
+    // --- LOGIKA ANIMASI ---
+    function createUniverse() {
+        const uni = document.getElementById('universe');
+        for(let i=0; i<150; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.width = star.style.height = Math.random()*3 + 'px';
+            star.style.top = Math.random()*100 + '%';
+            star.style.left = Math.random()*100 + '%';
+            star.style.setProperty('--d', Math.random()*3+2+'s');
+            uni.appendChild(star);
+        }
+        // Tambah 3 Orbit Planet Visual
+        for(let j=1; j<=3; j++) {
+            const orbit = document.createElement('div');
+            orbit.className = 'planet-orbit';
+            orbit.style.width = orbit.style.height = (j * 200) + 'px';
+            orbit.style.setProperty('--t', (j * 15) + 's');
+            const glow = document.createElement('div');
+            glow.className = 'planet-glow';
+            glow.style.background = j==1 ? '#00d2ff' : (j==2 ? '#9d50bb' : '#f39c12');
+            orbit.appendChild(glow);
+            uni.appendChild(orbit);
+        }
+    }
+
+    // --- LOGIKA KUIS ---
+    function startMission() {
+        const nameInput = document.getElementById('username').value;
+        if(!nameInput) return alert("Masukkan nama astronot dulu!");
+        
+        astronautName = nameInput;
+        document.getElementById('display-name').innerText = "Astronot: " + astronautName;
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const data = questions[currentQ];
+        userSelections = [];
+        document.getElementById('question-count').innerText = `Soal ${currentQ + 1}/40`;
+        document.getElementById('question-text').innerText = data.q;
+        document.getElementById('progress-bar').style.width = ((currentQ)/40 * 100) + "%";
+        document.getElementById('feedback').innerText = "";
+        
+        const area = document.getElementById('options-area');
+        area.innerHTML = "";
+
+        let hint = data.type === "PG" ? "Pilih satu jawaban benar." : (data.type === "PGK" ? "Pilih beberapa jawaban benar." : "Tentukan Benar atau Salah.");
+        document.getElementById('instruction').innerText = hint;
+
+        data.options.forEach((opt, i) => {
+            const card = document.createElement('div');
+            card.className = 'option-card';
+            card.innerText = opt;
+            card.onclick = () => handleSelect(i, card, data.type);
+            area.appendChild(card);
+        });
+        document.getElementById('submit-btn').disabled = false;
+    }
+
+    function handleSelect(index, el, type) {
+        if(type === "PG" || type === "BS") {
+            document.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+            userSelections = [index];
+        } else {
+            if(userSelections.includes(index)) {
+                userSelections = userSelections.filter(id => id !== index);
+                el.classList.remove('selected');
+            } else {
+                userSelections.push(index);
+                el.classList.add('selected');
+            }
+        }
+    }
+
+    function validateAnswer() {
+        if(userSelections.length === 0) return;
+        
+        const data = questions[currentQ];
+        let correct = false;
+
+        if(data.type === "PG" || data.type === "BS") {
+            correct = userSelections[0] === data.correct;
+        } else {
+            const sol = [...data.correct].sort().join(',');
+            const user = [...userSelections].sort().join(',');
+            correct = sol === user;
+        }
+
+        const fb = document.getElementById('feedback');
+        if(correct) {
+            score += 2.5;
+            fb.innerText = "✅ Benar! Kamu semakin dekat dengan Mars";
+            fb.style.color = "var(--correct)";
+        } else {
+            fb.innerText = "❌ Salah! Oksigen berkurang, pelajari lagi!";
+            fb.style.color = "var(--wrong)";
+        }
+
+        document.getElementById('submit-btn').disabled = true;
+
+        setTimeout(() => {
+            currentQ++;
+            if(currentQ < questions.length) loadQuestion();
+            else finishMission();
+        }, 1200);
+    }
+
+    function finishMission() {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-username').innerText = astronautName;
+        document.getElementById('score-display').innerText = score;
+
+        const msg = document.getElementById('motivational-msg');
+        const btn = document.getElementById('action-btn');
+
+        if(score >= 75) {
+            msg.innerHTML = "🎉 <b>SELAMAT!</b> Kamu telah lulus ujian navigasi antariksa. Kamu layak menjadi Komandan Pesawat Luar Angkasa!";
+            btn.innerText = "MAIN LAGI";
+            btn.style.background = "var(--correct)";
+        } else {
+            msg.innerHTML = "👨‍🚀 <b>MISI DITUNDA!</b> Nilaimu masih di bawah target 75. Jangan menyerah, ayo kembali belajar dan ulangi simulasi ini!";
+            btn.innerText = "ULANGI REMEDIAL";
+            btn.style.background = "var(--wrong)";
+        }
+    }
+
+    function handleRestart() {
+        currentQ = 0;
+        score = 0;
+        location.reload();
+    }
+
+    window.onload = createUniverse;
+</script>
+
+</body>
+</html>
